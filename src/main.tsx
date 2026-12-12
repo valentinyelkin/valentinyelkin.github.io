@@ -125,8 +125,10 @@ function App() {
         <section className="hero shine-border">
           <div>
             <h1 tabIndex={-1}>Підготовка до<br />співбесіди<span>.</span></h1>
-            <p>Сформулюйте відповідь, звірте її з прикладом і потренуйтеся на уточненнях.</p>
-            {resume && link(lessonHref(resume.id), <>Продовжити навчання <ArrowRight size={18} /></>, 'button primary')}
+            {resume && link(lessonHref(resume.id), <>
+              <span className="button primary">Продовжити навчання <ArrowRight size={18} aria-hidden="true" /></span>
+              <span className="resume-lesson"><BookOpen size={16} aria-hidden="true" />{resume.question}</span>
+            </>, 'hero-resume')}
           </div>
           <div className="hero-progress shine-border">
             <ArrowDownRight size={22} aria-hidden="true" />
