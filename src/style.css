@@ -59,6 +59,8 @@ progress::-webkit-progress-value { background: #d6c3ff; }
 .search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; }
 h2 { font-weight: 850; font-size: 23px; letter-spacing: -.04em; margin-bottom: 14px; }
 h2 small { display: inline-block; vertical-align: middle; margin-left: 5px; padding: 3px 8px; border-radius: 20px; background: #e9e3ff; color: #5137bc; font-size: 13px; letter-spacing: normal; }
+.catalog-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; }
+.catalog-heading h2 { margin: 0; }
 .section-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
 .tile { display: flex; flex-direction: column; align-items: start; position: relative; isolation: isolate; gap: 7px; height: 100%; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
 .magic-card-spotlight { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; }
@@ -80,12 +82,16 @@ h2 small { display: inline-block; vertical-align: middle; margin-left: 5px; padd
 .section-heading h1 { margin: 0; }
 .group + .group { margin-top: 26px; }
 .question-list { display: grid; gap: 7px; }
+.resource-list { margin: 0; padding: 0; list-style: none; }
 .question-row { display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 9px 13px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.resource-link { padding-block: 12px; }
+.resource-link > svg { color: var(--purple); }
 .number { width: 36px; min-height: 34px; border-radius: 8px; background: #eeebfa; color: #554290; font-size: 13px; font-weight: 850; }
 .number.done { background: #dcf4e7; color: #1f6d52; }
 .row-label { min-width: 0; flex: 1; overflow-wrap: anywhere; display: grid; gap: 3px; }
 .row-label strong { line-height: 1.35; }
 .row-label small { font-size: 13px; }
+.row-label .resource-language { color: #5137bc; font-weight: 750; }
 .empty { color: var(--muted); padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .lesson { min-width: 0; margin-top: 10px; padding: clamp(17px,5vw,36px); border: 1px solid var(--line); border-radius: 18px; background: #fff; overflow-wrap: anywhere; }
 .meta { color: #5137bc; font-size: 14px; font-weight: 800; }

@@ -10,6 +10,7 @@ import { BlurFade } from './components/magicui/blur-fade'
 import { MagicCard } from './components/magicui/magic-card'
 import { NumberTicker } from './components/magicui/number-ticker'
 import { SearchResults } from './components/search-results'
+import { StudyResources } from './components/study-resources'
 import { CodeExample, OfflineSection } from './components/lesson-tools'
 import { loadProgress, nextLesson, scheduleReview, studyDay, type Progress } from './progress'
 import './style.css'
@@ -18,6 +19,7 @@ type Navigate = (href: string, children: ReactNode, className?: string) => React
 const storageKey = 'practice-portal-progress-v1'
 const home = '#/'
 const review = '#/review'
+const resources = '#/resources'
 const sectionHref = (id: string) => `#/section/${id}`
 const lessonHref = (id: string, follow?: string) => `#/lesson/${id}${follow ? '/' + follow : ''}`
 
@@ -145,7 +147,10 @@ function App() {
         </form>
         <BlurFade key={searching ? 'results' : 'catalog'} offset={3} blur={0}>
         {searching ? <SearchResults query={query} choose={setQuery} row={row} link={link} /> : <section>
-          <h2>Розділи <small>{sections.length}</small></h2>
+          <div className="catalog-heading">
+            <h2>Розділи <small>{sections.length}</small></h2>
+            {link(resources, <>Ще питання <ArrowRight size={16} aria-hidden="true" /></>, 'back')}
+          </div>
           <div className="section-grid">{sections.map(item => {
             const href = sectionHref(item.id)
             return <MagicCard key={item.id} href={href} onClick={event => onNavigate(event, href)} className="tile">
@@ -160,7 +165,10 @@ function App() {
       </> : lesson && section ? <LessonLoader key={route} summary={lesson} section={section} follow={follow} link={link}
         returnTo={history.state?.returnTo ?? sectionHref(section.id)} progress={progress} toggle={key => toggle(key, lesson)}
         rate={recalled => updateProgress(previous => scheduleReview(previous, lesson.id, recalled))} />
-      : route === review ? <>
+      : route === resources ? <>
+        {link(home, <><ArrowLeft size={18} /> До розділів</>, 'back')}
+        <StudyResources />
+      </> : route === review ? <>
         {link(home, <><ArrowLeft size={18} /> До розділів</>, 'back')}
         <h1 tabIndex={-1}>Повторення</h1>
         {saved.length ? <>
