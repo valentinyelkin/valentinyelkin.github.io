@@ -1,10 +1,14 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, ChevronDown, ChevronRight, Code2, Eye, Search, X } from 'lucide-react'
+import { domAnimation, LazyMotion } from 'motion/react'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/unbounded'
 import { byId, groupLabel, lessons, sections, type Lesson } from './content'
 import { referenceTables } from './content/tables'
+import { BlurFade } from './components/magicui/blur-fade'
+import { MagicCard } from './components/magicui/magic-card'
+import { NumberTicker } from './components/magicui/number-ticker'
 import './style.css'
 
 type Progress = { learned: string[]; review: string[]; last?: string }
@@ -39,6 +43,8 @@ function App() {
   const [route, setRoute] = useState(() => location.hash || home)
   const [query, setQuery] = useState('')
   const [progress, updateProgress] = useState(readProgress)
+  const learnedCount = progress.learned.length
+  const lastShownCount = useRef(learnedCount)
   const [positions] = useState(() => new Map<string, number>())
   const [screen, id, follow] = route.slice(2).split('/')
   const lesson = screen === 'lesson' ? byId.get(id) : undefined
@@ -87,6 +93,10 @@ function App() {
     try { localStorage.setItem(storageKey, JSON.stringify(progress)) } catch { /* Storage may be unavailable. */ }
   }, [progress])
 
+  useLayoutEffect(() => {
+    if (route === home) lastShownCount.current = learnedCount
+  }, [route, learnedCount])
+
   function onNavigate(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
@@ -127,6 +137,7 @@ function App() {
       </nav>
     </div></header>
     <main className={route === home ? 'layout' : 'layout inner'}>
+      <BlurFade key={route} offset={follow ? 0 : 4} blur={route === home ? 1 : 0}>
       {route === home ? <>
         <section className="hero">
           <div>
@@ -137,8 +148,8 @@ function App() {
           <div className="hero-progress">
             <ArrowDownRight size={22} aria-hidden="true" />
             <span>Ваш прогрес</span>
-            <strong>{progress.learned.length}<small> / {lessons.length}</small></strong>
-            <progress aria-label="Вивчені питання" value={progress.learned.length} max={lessons.length || 1} />
+            <strong><NumberTicker value={learnedCount} startValue={lastShownCount.current} /><small> / {lessons.length}</small></strong>
+            <progress aria-label="Вивчені питання" value={learnedCount} max={lessons.length || 1} />
             <small>вивчено питань</small>
           </div>
         </section>
@@ -147,6 +158,7 @@ function App() {
           <input type="search" aria-label="Пошук питань і уточнень" placeholder="Пошук питань і термінів" value={query} onChange={event => setQuery(event.target.value)} />
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистити пошук"><X size={20} /></button>}
         </form>
+        <BlurFade key={words.length ? 'results' : 'catalog'} offset={3} blur={0}>
         {words.length ? <section>
           <h2>Результати пошуку <small>{results.length}</small></h2>
           {results.length ? <div className="question-list">{results.map(({ item, detail }) => <div key={`${item.id}/${detail?.id ?? ''}`}>
@@ -158,15 +170,17 @@ function App() {
           </div>)}</div> : <p className="empty" role="status">Збігів немає. Спробуйте інший термін.</p>}
         </section> : <section>
           <h2>Розділи <small>{sections.length}</small></h2>
-          <div className="section-grid">{sections.map(item => <div key={item.id}>
-            {link(sectionHref(item.id), <>
+          <div className="section-grid">{sections.map(item => {
+            const href = sectionHref(item.id)
+            return <MagicCard key={item.id} href={href} onClick={event => onNavigate(event, href)} className="tile">
               <span className={`tile-icon ${item.color}`}><item.Icon size={23} /></span>
               <ChevronRight className="tile-arrow" size={19} />
               <strong lang="en">{item.title}</strong>
               <small>{item.lessons.filter(lesson => progress.learned.includes(lesson.id)).length} з {item.lessons.length} вивчено</small>
-            </>, 'tile')}
-          </div>)}</div>
+            </MagicCard>
+          })}</div>
         </section>}
+        </BlurFade>
       </> : lesson && section ? <LessonCard key={route} lesson={lesson} section={section} follow={follow} link={link}
         returnTo={history.state?.returnTo ?? sectionHref(section.id)} progress={progress} toggle={key => toggle(key, lesson)} />
       : route === review ? <>
@@ -182,6 +196,7 @@ function App() {
           <div className="question-list">{section.lessons.filter(item => item.group === group).map(item => <div key={item.id}>{row(item)}</div>)}</div>
         </section>)}
       </> : <>{link(home, <><ArrowLeft size={18} /> До розділів</>, 'back')}<h1 tabIndex={-1}>Сторінку не знайдено</h1></>}
+      </BlurFade>
     </main>
   </>
 }
@@ -204,7 +219,8 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link 
       <button className="button primary" aria-expanded={revealed} aria-controls="answer" onClick={() => show(value => !value)}>
         <Eye size={18} /> {revealed ? 'Приховати відповідь' : 'Показати відповідь'}
       </button>
-      <div id="answer" hidden={!revealed}>
+      <div id="answer" className="answer-panel" data-open={revealed} inert={!revealed}>
+        <div className="answer-clip">
         <div className="short"><h2>Коротка відповідь</h2><p>{lesson.short}</p></div>
         {lesson.explanation && <Reveal title="Як це працює"><p>{lesson.explanation}</p></Reveal>}
         <Reveal title="Приклад">
@@ -221,6 +237,7 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link 
         {lesson.followUps.map(item => <Reveal key={item.id} title={item.question} id={`follow-${item.id}`} open={follow === item.id}>
           <p>{item.answer}</p>{item.link && link(lessonHref(item.link), <>Розібрати докладніше <ArrowRight size={17} /></>, 'back')}
         </Reveal>)}
+        </div>
       </div>
       <div className="actions">
         <button className="button secondary" aria-pressed={progress.learned.includes(lesson.id)} onClick={() => toggle('learned')}><Check size={18} /> Вивчено</button>
@@ -234,4 +251,4 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link 
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<LazyMotion features={domAnimation} strict><App /></LazyMotion>)
