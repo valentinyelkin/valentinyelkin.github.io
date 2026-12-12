@@ -122,13 +122,13 @@ function App() {
     <main className={route === home ? 'layout' : 'layout inner'}>
       <BlurFade key={route} offset={follow ? 0 : 4} blur={route === home ? 1 : 0}>
       {route === home ? <>
-        <section className="hero">
+        <section className="hero shine-border">
           <div>
             <h1 tabIndex={-1}>Підготовка до<br />співбесіди<span>.</span></h1>
             <p>Сформулюйте відповідь, звірте її з прикладом і потренуйтеся на уточненнях.</p>
             {resume && link(lessonHref(resume.id), <>Продовжити навчання <ArrowRight size={18} /></>, 'button primary')}
           </div>
-          <div className="hero-progress">
+          <div className="hero-progress shine-border">
             <ArrowDownRight size={22} aria-hidden="true" />
             <span>Ваш прогрес</span>
             <strong><NumberTicker value={learnedCount} startValue={lastShownCount.current} /><small> / {lessons.length}</small></strong>
@@ -136,7 +136,7 @@ function App() {
             <small>вивчено питань</small>
           </div>
         </section>
-        <form className="search" role="search" onSubmit={event => event.preventDefault()}>
+        <form className="search shine-border" role="search" onSubmit={event => event.preventDefault()}>
           <Search size={21} aria-hidden="true" />
           <input type="search" aria-label="Пошук питань і уточнень" placeholder="Пошук питань і термінів" value={query} onChange={event => setQuery(event.target.value)} />
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистити пошук"><X size={20} /></button>}
@@ -252,7 +252,7 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, rate,
 
   return <>
     {link(returnTo, <><ArrowLeft size={18} /> До списку</>, 'back')}
-    <article className="lesson">
+    <article className="lesson shine-border">
       <p className="meta">{section.title} · {groupLabel(lesson.group)} · {lesson.number}</p>
       <h1 tabIndex={-1}>{lesson.question}</h1>
       <p className="english-title" lang="en">{lesson.english}</p>

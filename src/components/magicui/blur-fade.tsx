@@ -15,6 +15,6 @@ export function BlurFade({ children, offset = 4, blur = 1 }: {
   return <m.div
     initial={{ opacity: 0.76, y: offset, ...(blur ? { filter: `blur(${blur}px)` } : {}) }}
     animate={{ opacity: 1, y: 0, ...(blur ? { filter: 'none' } : {}) }}
-    transition={{ duration: 0.22, ease: 'easeOut' }}
+    transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
   >{children}</m.div>
 }

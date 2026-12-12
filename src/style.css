@@ -7,6 +7,7 @@
   --purple: #593fd1;
   --line: #e4e2ef;
   --card-spotlight: #e9e3ff85;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
 }
 *,*::before,*::after { box-sizing: border-box; }
 body,h1,h2,p { margin: 0; }
@@ -49,7 +50,7 @@ progress::-webkit-progress-value { background: #d6c3ff; }
 .hero .primary { background: #dcd0ff; color: #271452; }
 .hero .primary:hover { background: #ece5ff; }
 .search { display: flex; align-items: center; gap: 11px; margin: 23px 0 29px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 13px; background: #fff; color: var(--purple); }
-.search:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.search:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; --shine-shadow: #8860ea52; }
 .search input { width: 100%; min-width: 0; height: 54px; padding: 0; border: 0; outline: none; color: #19182e; background: transparent; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; }
@@ -110,25 +111,54 @@ th,td { padding: 8px 12px; border-top: 1px solid var(--line); }
 .pager .next { margin-left: auto; }
 .secondary { color: #453495; background: #fff; border-color: var(--line); }
 .secondary:hover,.secondary[aria-pressed=true] { background: #ede7ff; border-color: #b7a8f1; }
+
+/* Adapted from Magic UI's ShineBorder. The mask keeps the light on the perimeter. */
+.shine-border { position: relative; box-shadow: 0 0 14px var(--shine-shadow, #a47cf329); }
+.shine-border::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: var(--shine-width, 1.5px);
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 22%, var(--shine-colors, #8360ed, #ab8bfb, #e2d3ff) 41%, transparent 59%) 30% 45% / 300% 300%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.hero,.hero-progress { --shine-colors: #b699ff, #e0cdff, #8f6cdb; }
+.hero-progress { --shine-shadow: #b09aff2e; }
+.search { --shine-width: 2px; --shine-shadow: #a47cf340; }
+.tile:nth-child(3n + 2) { --shine-delay: -3s; }
+.tile:nth-child(3n) { --shine-delay: -6s; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .button,.nav-link,.tile,.question-row { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
-  .answer-panel { transition: grid-template-rows 220ms ease, opacity 160ms ease, visibility 0s linear 220ms; }
+  .shine-border::after { animation: shine-border 10s ease-in-out var(--shine-delay, 0s) infinite; }
+  .button,.nav-link,.tile,.question-row,.search { transition: background-color 270ms var(--ease-out), border-color 270ms var(--ease-out), color 270ms var(--ease-out), box-shadow 300ms var(--ease-out), translate 300ms var(--ease-out); }
+  .answer-panel { transition: grid-template-rows 320ms var(--ease-out), opacity 240ms var(--ease-out), visibility 0s linear 320ms; }
   .answer-panel[data-open="true"] { transition-delay: 0s; }
-  summary svg { transition: transform 180ms ease; }
+  summary svg { transition: transform 270ms var(--ease-out); }
 
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
     details::details-content {
       interpolate-size: allow-keywords;
       block-size: 0;
       overflow: clip;
-      transition: block-size 220ms ease, content-visibility 220ms allow-discrete;
+      transition: block-size 300ms var(--ease-out), content-visibility 300ms allow-discrete;
     }
     details[open]::details-content { block-size: auto; transition-property: block-size; }
   }
 }
+@keyframes shine-border {
+  0%,100% { background-position: 8% 18%; }
+  50% { background-position: 90% 82%; }
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .magic-card-spotlight { transition: opacity 180ms ease; }
+  .magic-card-spotlight { transition: opacity 320ms var(--ease-out); }
   .tile:hover > .magic-card-spotlight { opacity: 1; }
+  .tile:hover { translate: 0 -2px; }
+  .tile:active { translate: 0; }
 }
 @media (hover: hover) {
   .tile:hover,.question-row:hover { border-color: #ad9df0; background: #fdfbff; }
