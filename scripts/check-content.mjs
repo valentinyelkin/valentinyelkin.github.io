@@ -29,8 +29,8 @@ for (const [section, counts] of Object.entries(sourceCounts)) {
       index = 0
       continue
     }
-    const [title, question, answer, example, english, , , ...details] = row.split('¦')
-    assert.ok(group && title && question && answer && example && english, `Incomplete lesson: ${section}/${group}/${title}`)
+    const [title, question, answer, example, english, pitfall, explanation, ...details] = row.split('¦')
+    assert.ok(group && title && question && answer && example && english && pitfall?.trim() && explanation?.trim(), `Incomplete lesson: ${section}/${group}/${title}`)
     const numbered = title.match(/^([\d.]+) (.+)$/)
     assert.ok(!numbered || (section === 'js' && group === 'basics' && index === 11 && numbered[1] === '11.2'))
     const id = [section, group, numbered?.[1] ?? ++index].join('-')

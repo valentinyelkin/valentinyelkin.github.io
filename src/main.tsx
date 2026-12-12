@@ -4,36 +4,22 @@ import { ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, Chevr
 import { domAnimation, LazyMotion } from 'motion/react'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/unbounded'
-import { byId, groupLabel, lessons, sections, type Lesson } from './content'
+import { byId, groupLabel, lessons, loadedLessons, loadSection, sections, type Lesson, type LessonSummary } from './content'
 import { referenceTables } from './content/tables'
 import { BlurFade } from './components/magicui/blur-fade'
 import { MagicCard } from './components/magicui/magic-card'
 import { NumberTicker } from './components/magicui/number-ticker'
+import { SearchResults } from './components/search-results'
+import { CodeExample, OfflineSection } from './components/lesson-tools'
+import { loadProgress, nextLesson, scheduleReview, studyDay, type Progress } from './progress'
 import './style.css'
 
-type Progress = { learned: string[]; review: string[]; last?: string }
 type Navigate = (href: string, children: ReactNode, className?: string) => ReactNode
 const storageKey = 'practice-portal-progress-v1'
 const home = '#/'
 const review = '#/review'
 const sectionHref = (id: string) => `#/section/${id}`
 const lessonHref = (id: string, follow?: string) => `#/lesson/${id}${follow ? '/' + follow : ''}`
-
-function readProgress(): Progress {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}')
-    const ids = (items: unknown) => Array.isArray(items) ? [...new Set(items.filter(value => byId.has(value)))] : []
-    return { learned: ids(saved.learned), review: ids(saved.review), last: byId.has(saved.last) ? saved.last : undefined }
-  } catch {
-    return { learned: [], review: [] }
-  }
-}
-
-const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase('uk').replace(/[’ʼ‘]/g, "'")
-const contains = (words: string[], ...fields: (string | undefined)[]) => {
-  const text = normalize(fields.filter(Boolean).join(' '))
-  return words.every(word => text.includes(word))
-}
 
 function Reveal({ title, children, id, open }: { title: string; children: ReactNode; id?: string; open?: boolean }) {
   return <details id={id} open={open}><summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary><div className="detail">{children}</div></details>
@@ -42,26 +28,20 @@ function Reveal({ title, children, id, open }: { title: string; children: ReactN
 function App() {
   const [route, setRoute] = useState(() => location.hash || home)
   const [query, setQuery] = useState('')
-  const [progress, updateProgress] = useState(readProgress)
+  const [progress, updateProgress] = useState(() => loadProgress(() => localStorage, byId, storageKey))
   const learnedCount = progress.learned.length
   const lastShownCount = useRef(learnedCount)
   const [positions] = useState(() => new Map<string, number>())
   const [screen, id, follow] = route.slice(2).split('/')
   const lesson = screen === 'lesson' ? byId.get(id) : undefined
   const section = sections.find(item => item.id === (lesson?.section ?? id))
+  const day = studyDay()
   const saved = lessons.filter(item => progress.review.includes(item.id))
-  const resume = byId.get(progress.last ?? '') ?? lessons.find(item => !progress.learned.includes(item.id)) ?? lessons[0]
-  const words = normalize(query).trim().split(/\s+/).filter(Boolean)
-  const results = words.length ? lessons.flatMap(item => {
-    const details = item.followUps.filter(entry => contains(words, entry.question, entry.answer))
-    const tableContent = referenceTables[item.id]?.rows.flat().join(' ')
-    const primary = contains(words, item.english, item.question) ||
-      (!details.length && contains(words, item.short, item.example, item.explanation, item.pitfall, item.spoken, tableContent))
-    return [
-      ...(primary ? [{ item, detail: undefined }] : []),
-      ...details.map(detail => ({ item, detail })),
-    ]
-  }) : []
+  const due = saved.filter(item => (progress.schedule[item.id]?.due ?? '') <= day)
+  const later = saved.filter(item => (progress.schedule[item.id]?.due ?? '') > day)
+    .sort((a, b) => progress.schedule[a.id].due.localeCompare(progress.schedule[b.id].due))
+  const resume = nextLesson(lessons, progress)
+  const searching = Boolean(query.trim())
 
   useEffect(() => {
     history.scrollRestoration = 'manual'
@@ -110,19 +90,22 @@ function App() {
   const link: Navigate = (href, children, className) =>
     <a href={href} className={className} onClick={event => onNavigate(event, href)}>{children}</a>
 
-  function toggle(key: 'learned' | 'review', item: Lesson) {
-    updateProgress(previous => ({
-      ...previous,
-      [key]: previous[key].includes(item.id) ? previous[key].filter(id => id !== item.id) : [...previous[key], item.id],
-    }))
+  function toggle(key: 'learned' | 'review', item: LessonSummary) {
+    updateProgress(previous => {
+      if (!previous[key].includes(item.id)) return { ...previous, [key]: [...previous[key], item.id] }
+      const remaining = previous[key].filter(id => id !== item.id)
+      if (key === 'learned') return { ...previous, learned: remaining }
+      const { [item.id]: omitted, ...schedule } = previous.schedule
+      return { ...previous, review: remaining, schedule }
+    })
   }
 
-  function row(item: Lesson) {
+  function row(item: LessonSummary, date?: string) {
     return link(lessonHref(item.id), <>
       <span className={progress.learned.includes(item.id) ? 'number done' : 'number'}>
         {progress.learned.includes(item.id) ? <Check size={17} aria-label="Вивчено" /> : item.number}
       </span>
-      <span className="row-label"><strong>{item.question}</strong><small lang="en">{item.english}</small></span>
+      <span className="row-label"><strong>{item.question}</strong><small lang="en">{item.english}</small>{date && <small>{formatReviewDay(date)}</small>}</span>
       {progress.review.includes(item.id) && <Bookmark size={16} aria-label="Позначено для повторення" />}
       <ChevronRight size={17} aria-hidden="true" />
     </>, 'question-row')
@@ -133,7 +116,7 @@ function App() {
       {link(home, <><span className="brand-icon"><Code2 size={22} /></span>Практикум</>, 'brand')}
       <nav aria-label="Основна навігація">
         {link(home, <><BookOpen size={17} /> Розділи</>, `nav-link sections-nav ${route === home ? 'selected' : ''}`)}
-        {link(review, <><Bookmark size={17} /> Повторення {saved.length > 0 && <b>{saved.length}</b>}</>, `nav-link ${route === review ? 'selected' : ''}`)}
+        {link(review, <><Bookmark size={17} /> Повторення {due.length > 0 && <b>{due.length}</b>}</>, `nav-link ${route === review ? 'selected' : ''}`)}
       </nav>
     </div></header>
     <main className={route === home ? 'layout' : 'layout inner'}>
@@ -158,17 +141,8 @@ function App() {
           <input type="search" aria-label="Пошук питань і уточнень" placeholder="Пошук питань і термінів" value={query} onChange={event => setQuery(event.target.value)} />
           {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистити пошук"><X size={20} /></button>}
         </form>
-        <BlurFade key={words.length ? 'results' : 'catalog'} offset={3} blur={0}>
-        {words.length ? <section>
-          <h2>Результати пошуку <small>{results.length}</small></h2>
-          {results.length ? <div className="question-list">{results.map(({ item, detail }) => <div key={`${item.id}/${detail?.id ?? ''}`}>
-            {detail ? link(lessonHref(item.id, detail.id), <>
-              <span className="number"><ArrowDownRight size={17} /></span>
-              <span className="row-label"><strong>{detail.question}</strong><small>Уточнення · {item.english}</small></span>
-              <ChevronRight size={17} />
-            </>, 'question-row') : row(item)}
-          </div>)}</div> : <p className="empty" role="status">Збігів немає. Спробуйте інший термін.</p>}
-        </section> : <section>
+        <BlurFade key={searching ? 'results' : 'catalog'} offset={3} blur={0}>
+        {searching ? <SearchResults query={query} choose={setQuery} row={row} link={link} /> : <section>
           <h2>Розділи <small>{sections.length}</small></h2>
           <div className="section-grid">{sections.map(item => {
             const href = sectionHref(item.id)
@@ -181,16 +155,28 @@ function App() {
           })}</div>
         </section>}
         </BlurFade>
-      </> : lesson && section ? <LessonCard key={route} lesson={lesson} section={section} follow={follow} link={link}
-        returnTo={history.state?.returnTo ?? sectionHref(section.id)} progress={progress} toggle={key => toggle(key, lesson)} />
+      </> : lesson && section ? <LessonLoader key={route} summary={lesson} section={section} follow={follow} link={link}
+        returnTo={history.state?.returnTo ?? sectionHref(section.id)} progress={progress} toggle={key => toggle(key, lesson)}
+        rate={recalled => updateProgress(previous => scheduleReview(previous, lesson.id, recalled))} />
       : route === review ? <>
         {link(home, <><ArrowLeft size={18} /> До розділів</>, 'back')}
         <h1 tabIndex={-1}>Повторення</h1>
-        {saved.length ? <div className="question-list">{saved.map(item => <div key={item.id}>{row(item)}</div>)}</div>
-          : <p className="empty">Позначте питання дією «Повторити пізніше», щоб знайти його тут.</p>}
+        {saved.length ? <>
+          <section className="group">
+            <h2>На сьогодні <small>{due.length}</small></h2>
+            {due.length
+              ? <div className="question-list">{due.map(item => <div key={item.id}>{row(item)}</div>)}</div>
+              : <p className="empty">Сьогодні всі заплановані питання повторено.</p>}
+          </section>
+          {later.length > 0 && <section className="group">
+            <h2>Заплановано <small>{later.length}</small></h2>
+            <div className="question-list">{later.map(item => <div key={item.id}>{row(item, progress.schedule[item.id].due)}</div>)}</div>
+          </section>}
+        </> : <p className="empty">Позначте питання дією «Повторити пізніше», щоб знайти його тут.</p>}
       </> : section && screen === 'section' ? <>
         {link(home, <><ArrowLeft size={18} /> До розділів</>, 'back')}
         <div className="section-heading"><span className={`tile-icon ${section.color}`}><section.Icon size={23} /></span><h1 tabIndex={-1} lang="en">{section.title}</h1></div>
+        <OfflineSection key={section.id} url={section.url} />
         {[...new Set(section.lessons.map(item => item.group))].map(group => <section className="group" key={group}>
           <h2>{groupLabel(group)}</h2>
           <div className="question-list">{section.lessons.filter(item => item.group === group).map(item => <div key={item.id}>{row(item)}</div>)}</div>
@@ -201,15 +187,69 @@ function App() {
   </>
 }
 
-function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link }: {
-  lesson: Lesson; section: (typeof sections)[number]; follow?: string; returnTo: string; progress: Progress;
-  toggle: (key: 'learned' | 'review') => void; link: Navigate;
-}) {
+function formatReviewDay(day: string) {
+  return new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long', year: 'numeric' })
+    .format(new Date(day + 'T12:00:00'))
+}
+
+type LessonNavigation = {
+  section: (typeof sections)[number]
+  follow?: string
+  returnTo: string
+  progress: Progress
+  toggle: (key: 'learned' | 'review') => void
+  rate: (recalled: boolean) => void
+  link: Navigate
+}
+
+function LessonLoader({ summary, ...navigation }: LessonNavigation & { summary: LessonSummary }) {
+  const [lesson, setLesson] = useState(() => loadedLessons.get(summary.id))
+  const [failed, setFailed] = useState(false)
+  const [attempt, retry] = useState(0)
+  const { section, returnTo, link } = navigation
+
+  useEffect(() => {
+    if (lesson) return
+    let active = true
+    loadSection(section).then(() => {
+      if (!active) return
+      const result = loadedLessons.get(summary.id)
+      if (result) setLesson(result)
+      else setFailed(true)
+    }).catch(() => {
+      if (active) setFailed(true)
+    })
+    return () => { active = false }
+  }, [attempt, lesson, section, summary.id])
+
+  if (lesson) return <LessonCard {...navigation} lesson={lesson} />
+  return <>
+    {link(returnTo, <><ArrowLeft size={18} /> До списку</>, 'back')}
+    <h1 tabIndex={-1}>{summary.question}</h1>
+    {failed ? <>
+      <p className="empty" role="status">Урок не завантажився. Підключіться до інтернету або відкрийте розділ, збережений офлайн.</p>
+      <button className="button secondary" onClick={() => { setFailed(false); retry(current => current + 1) }}>Спробувати ще раз</button>
+    </> : <p className="empty" role="status">Завантажуємо урок…</p>}
+  </>
+}
+
+function LessonCard({ lesson, section, follow, returnTo, progress, toggle, rate, link }: LessonNavigation & { lesson: Lesson }) {
   const [revealed, show] = useState(lesson.followUps.some(item => item.id === follow))
-  const position = section.lessons.indexOf(lesson)
+  const position = section.lessons.findIndex(item => item.id === lesson.id)
   const previous = section.lessons[position - 1]
   const next = section.lessons[position + 1]
   const table = referenceTables[lesson.id]
+  const reviewDate = progress.schedule[lesson.id]?.due
+  const inReview = returnTo === review && progress.review.includes(lesson.id)
+
+  useLayoutEffect(() => {
+    if (!follow) return
+    const summary = document.querySelector<HTMLElement>(`#follow-${CSS.escape(follow)} summary`)
+    if (!summary) return
+    summary.focus({ preventScroll: true })
+    summary.scrollIntoView({ block: 'center' })
+  }, [follow])
+
   return <>
     {link(returnTo, <><ArrowLeft size={18} /> До списку</>, 'back')}
     <article className="lesson">
@@ -224,7 +264,7 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link 
         <div className="short"><h2>Коротка відповідь</h2><p>{lesson.short}</p></div>
         {lesson.explanation && <Reveal title="Як це працює"><p>{lesson.explanation}</p></Reveal>}
         <Reveal title="Приклад">
-          {lesson.example.includes('\n') ? <pre tabIndex={0}><code>{lesson.example}</code></pre> : <p>{lesson.example}</p>}
+          {lesson.example.includes('\n') ? <CodeExample text={lesson.example} /> : <p>{lesson.example}</p>}
           {table && <div className="table-scroll" role="region" aria-label={table.caption} tabIndex={0}>
             <table><caption>{table.caption}</caption><thead><tr>{table.headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead>
               <tbody>{table.rows.map(row => <tr key={row[0]}>{row.map((cell, i) => i ? <td key={i}>{cell}</td> : <th key={i} scope="row">{cell}</th>)}</tr>)}</tbody>
@@ -243,6 +283,12 @@ function LessonCard({ lesson, section, follow, returnTo, progress, toggle, link 
         <button className="button secondary" aria-pressed={progress.learned.includes(lesson.id)} onClick={() => toggle('learned')}><Check size={18} /> Вивчено</button>
         <button className="button secondary" aria-pressed={progress.review.includes(lesson.id)} onClick={() => toggle('review')}><Bookmark size={18} /> Повторити пізніше</button>
       </div>
+      {inReview && ((reviewDate ?? '') <= studyDay()
+        ? <div className="actions" aria-label="Результат повторення">
+          <button className="button primary" onClick={() => rate(true)}>Згадав</button>
+          <button className="button secondary" onClick={() => rate(false)}>Повторити завтра</button>
+        </div>
+        : <p className="review-status" role="status">Наступне повторення {formatReviewDay(reviewDate!)}</p>)}
     </article>
     <nav className="pager" aria-label="Питання розділу">
       {previous && link(lessonHref(previous.id), <><ArrowLeft size={18} /> Попереднє</>, 'button secondary')}
